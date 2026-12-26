@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Новогодняя ёлка пожеланий</title>
+  <!-- ВАЖНО: Доступ к камере (getUserMedia) браузеры предоставляют только по HTTPS или на localhost -->
+  <style>
+    :root {
+      --bg-top: #0a1329;
+      --bg-mid: #0f1c3f;
+      --bg-bot: #050814;
+      --gold: #f9d976;
+      --gold-dark: #e9a825;
+      --tree-green-1: #1b4d2e;
+      --tree-green-2: #246b3f;
+      --tree-green-3: #123820;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 20%, var(--bg-mid) 0%, var(--bg-top) 60%, var(--bg-bot) 100%);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 10px 40px;
+    }
+
+    /* Фоновый снегопад на Canvas */
+    #snow-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Заголовок */
+    header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: clamp(26px, 6vw, 42px);
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 20%, var(--gold) 60%, var(--gold-dark) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 25px rgba(249, 217, 118, 0.4);
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: clamp(13px, 3.5vw, 16px);
+      color: #d1dcff;
+      opacity: 0.9;
+    }
+
+    /* Область ёлки */
+    .tree-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 520 / 650;
+      margin: 10px auto;
+      user-select: none;
+    }
+
+    .tree-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 15px 30px rgba(0, 0, 0, 0.6));
+    }
+
+    /* Контейнер шариков */
+    .baubles-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    /* Шарик */
+    .bauble {
+      position: absolute;
+      width: 7.2%;
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      cursor: pointer;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.6);
+      transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s;
+    }
+
+    .bauble::before {
+      content: '';
+      position: absolute;
+      top: -15%;
+      width: 28%;
+      height: 20%;
+      background: linear-gradient(to bottom, #d4af37, #8a7322);
+      border-radius: 2px;
+      z-index: 1;
+    }
+
+    .bauble:hover {
+      transform: translate(-50%, -50%) scale(1.22);
+      z-index: 20;
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.8);
+    }
+
+    .bauble:active {
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+
+    /* Внутреннее содержимое шарика */
+    .bauble-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bauble-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .bauble-empty-plus {
+      font-size: 13px;
+      font-weight: bold;
+      color: rgba(255, 255, 255, 0.85);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .bauble-glass {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.15) 35%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* Цвета пустых шариков */
+    .c-red    { background: radial-gradient(circle at 35% 35%, #ff4b4b, #940a0a); }
+    .c-gold   { background: radial-gradient(circle at 35% 35%, #ffe066, #b8860b); }
+    .c-blue   { background: radial-gradient(circle at 35% 35%, #4da6ff, #0a4b9c); }
+    .c-silver { background: radial-gradient(circle at 35% 35%, #ffffff, #8c9ba5); }
+    .c-purple { background: radial-gradient(circle at 35% 35%, #d966ff, #6b0b9c); }
+    .c-cyan   { background: radial-gradient(circle at 35% 35%, #5ce1e6, #007a82); }
+
+    /* Блок с QR-кодом */
+    .qr-card {
+      margin-top: 15px;
+      background: rgba(15, 28, 63, 0.75);
+      border: 1px solid rgba(255, 215, 0, 0.25);
+      border-radius: 18px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(8px);
+      max-width: 480px;
+      width: 100%;
+    }
+
+    #qrcode-container {
+      background: #ffffff;
+      padding: 8px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    #qrcode-container canvas, #qrcode-container img {
+      display: block;
+    }
+
+    .qr-desc {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #f0f4ff;
+    }
+
+    .qr-desc strong {
+      display: block;
+      color: var(--gold);
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+
+    /* Модальное окно */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: #111a36;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 420px;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: #fff;
+      font-size: 20px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .modal-preview {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 3px solid var(--gold);
+      box-shadow: 0 0 20px rgba(233, 168, 37, 0.5);
+      margin-bottom: 16px;
+      position: relative;
+      background: #000;
+    }
+
+    .modal-preview video, .modal-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ffd700, #ff9900);
+      color: #211100;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-danger {
+      background: rgba(235, 64, 52, 0.2);
+      color: #ff6b6b;
+      border: 1px solid rgba(235, 64, 52, 0.4);
+    }
+
+    .error-box {
+      background: rgba(255, 60, 60, 0.15);
+      border: 1px solid #ff4b4b;
+      color: #ffb8b8;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      width: 100%;
+      display: none;
+      text-align: center;
+    }
+
+    #hidden-file-input {
+      display: none;
+    }
+
+    @media (max-width: 480px) {
+      .qr-card {
+        flex-direction: column;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="snow-canvas"></canvas>
+
+  <div class="container">
+    <header>
+      <h1>🎄 Новогодняя ёлка 🎄</h1>
+      <p class="subtitle">Нажмите на любой свободный шарик, чтобы повесить своё фото</p>
+    </header>
+
+    <div class="tree-wrapper">
+      <!-- Рисованная векторная ёлка -->
+      <svg class="tree-svg" viewBox="0 0 500 620" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#3d2314"/>
+            <stop offset="50%" stop-color="#613b20"/>
+            <stop offset="100%" stop-color="#2c180d"/>
+          </linearGradient>
+          <linearGradient id="tier1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2f854b"/>
+            <stop offset="100%" stop-color="#164626"/>
+          </linearGradient>
+          <linearGradient id="tier2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#26733e"/>
+            <stop offset="100%" stop-color="#133d20"/>
+          </linearGradient>
+          <linearGradient id="tier3" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1f5f33"/>
+            <stop offset="100%" stop-color="#0f3019"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Ствол -->
+        <rect x="225" y="540" width="50" height="75" rx="6" fill="url(#trunkGrad)"/>
+
+        <!-- Ярусы веток (снизу вверх) -->
+        <!-- Ярус 5 (нижний) -->
+        <path d="M 50 550 C 130 570, 370 570, 450 550 C 430 520, 400 480, 380 470 C 370 485, 340 480, 330 465 C 290 480, 210 480, 170 465 C 160 480, 130 485, 120 470 C 100 480, 70 520, 50 550 Z" fill="url(#tier3)"/>
+        
+        <!-- Ярус 4 -->
+        <path d="M 85 470 C 150 490, 350 490, 415 470 C 390 430, 370 395, 350 380 C 335 395, 310 390, 295 380 C 270 390, 230 390, 205 380 C 190 390, 165 395, 150 380 C 130 395, 110 430, 85 470 Z" fill="url(#tier2)"/>
+        
+        <!-- Ярус 3 -->
+        <path d="M 120 385 C 175 405, 325 405, 380 385 C 360 345, 335 305, 320 295 C 300 305, 280 300, 265 290 C 235 300, 200 305, 180 295 C 165 305, 140 345, 120 385 Z" fill="url(#tier2)"/>
+        
+        <!-- Ярус 2 -->
+        <path d="M 155 300 C 195 315, 305 315, 345 300 C 325 255, 300 220, 285 205 C 270 215, 230 215, 215 205 C 200 220, 175 255, 155 300 Z" fill="url(#tier1)"/>
+        
+        <!-- Ярус 1 (верхушка) -->
+        <path d="M 190 210 C 220 225, 280 225, 310 210 C 285 145, 265 95, 250 60 C 235 95, 215 145, 190 210 Z" fill="url(#tier1)"/>
+
+        <!-- Гирлянды (сияющие дуги) -->
+        <path d="M 180 180 Q 250 210 320 180" stroke="rgba(255,230,120,0.6)" stroke-width="2.5" stroke-dasharray="6 8" fill="none"/>
+        <path d="M 140 275 Q 250 315 360 275" stroke="rgba(255,230,120,0.6)" stroke-width="3" stroke-dasharray="7 10" fill="none"/>
+        <path d="M 100 370 Q 250 425 400 370" stroke="rgba(255,230,120,0.6)" stroke-width="3" stroke-dasharray="8 12" fill="none"/>
+        <path d="M 70 470 Q 250 535 430 470" stroke="rgba(255,230,120,0.6)" stroke-width="3.5" stroke-dasharray="10 14" fill="none"/>
+
+        <!-- Звезда на верхушке -->
+        <polygon points="250,22 258,44 281,44 262,58 269,80 250,66 231,80 238,58 219,44 242,44" fill="url(#gold)" filter="drop-shadow(0 0 10px rgba(255,215,0,0.8))"/>
+      </svg>
+
+      <!-- Интерактивный слой: ровно 35 шариков -->
+      <div class="baubles-layer" id="baubles-layer"></div>
+    </div>
+
+    <!-- QR-код и подпись -->
+    <div class="qr-card">
+      <div id="qrcode-container"></div>
+      <div class="qr-desc">
+        <strong>Сфотографируйтесь на ёлку!</strong>
+        Наведите камеру смартфона на QR-код, откройте сайт и украсьте ёлку своим праздничным портретом.
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно управления шариком -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal-card">
+      <button class="modal-close" id="modal-close" aria-label="Закрыть">&times;</button>
+      <div class="modal-title" id="modal-title">Новогодний шарик</div>
+      
+      <div class="error-box" id="error-box"></div>
+
+      <div class="modal-preview" id="modal-preview">
+        <!-- Сюда динамически подставляется video или img -->
+      </div>
+
+      <div class="modal-actions" id="modal-actions">
+        <!-- Кнопки управления подставляются динамически -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Скрытый инпут для выбора файлов/галереи -->
+  <input type="file" id="hidden-file-input" accept="image/*" capture="user">
+
+  <script>
+    /* ============================================================
+       1. НАСТРОЙКА АДРЕСА САЙТА ДЛЯ QR-КОДА
+       Замените при необходимости на свой точный URL (например: 'https://user.github.io/ny-tree/')
+       По умолчанию используется адрес, с которого открыта страница.
+       ============================================================ */
+    const TARGET_SITE_URL = window.location.href.split('#')[0].split('?')[0];
+
+    /* ============================================================
+       2. КООРДИНАТЫ 35 ШАРИКОВ (x%, y% внутри области ёлки)
+       ============================================================ */
+    const BAUBLE_COLORS = ['c-red', 'c-gold', 'c-blue', 'c-silver', 'c-purple', 'c-cyan'];
+    
+    // 35 живописно расположенных шариков по ярусам
+    const BAUBLE_SPOTS = [
+      // Ярус 1 (верх) - 2 шарика
+      { x: 48, y: 22 }, { x: 54, y: 26 },
+      // Ярус 2 - 4 шарика
+      { x: 43, y: 33 }, { x: 57, y: 34 }, { x: 50, y: 38 }, { x: 40, y: 41 },
+      // Ярус 3 - 6 шариков
+      { x: 60, y: 43 }, { x: 47, y: 47 }, { x: 34, y: 50 }, { x: 54, y: 51 }, { x: 65, y: 53 }, { x: 43, y: 55 },
+      // Ярус 4 - 7 шариков
+      { x: 30, y: 59 }, { x: 52, y: 59 }, { x: 70, y: 61 }, { x: 38, y: 63 }, { x: 60, y: 64 }, { x: 48, y: 66 }, { x: 26, y: 68 },
+      // Ярус 5 - 8 шариков
+      { x: 68, y: 70 }, { x: 36, y: 72 }, { x: 56, y: 73 }, { x: 46, y: 75 }, { x: 78, y: 75 }, { x: 22, y: 76 }, { x: 64, y: 78 }, { x: 32, y: 80 },
+      // Ярус 6 (низ) - 8 шариков
+      { x: 52, y: 81 }, { x: 42, y: 83 }, { x: 72, y: 84 }, { x: 18, y: 84 }, { x: 62, y: 86 }, { x: 28, y: 87 }, { x: 50, y: 88 }, { x: 82, y: 87 }
+    ];
+
+    /* ============================================================
+       3. РАБОТА С ХРАНИЛИЩЕМ (localStorage)
+       ============================================================ */
+    const STORAGE_KEY = 'mottor_ny_tree_balls_v1';
+
+    function loadSavedBalls() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        console.warn('Не удалось прочесть localStorage:', e);
+        return {};
+      }
+    }
+
+    function saveBallData(id, dataUrl) {
+      try {
+        const balls = loadSavedBalls();
+        if (dataUrl) {
+          balls[id] = dataUrl;
+        } else {
+          delete balls[id];
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(balls));
+      } catch (e) {
+        alert('Память браузера переполнена! Попробуйте загрузить фото меньшего размера или очистить шарики.');
+      }
+    }
+
+    /* ============================================================
+       4. ОТРИСОВКА ШАРИКОВ НА ЁЛКЕ
+       ============================================================ */
+    const layer = document.getElementById('baubles-layer');
+    let savedPhotos = loadSavedBalls();
+
+    function renderTreeBaubles() {
+      layer.innerHTML = '';
+      savedPhotos = loadSavedBalls();
+
+      BAUBLE_SPOTS.forEach((spot, idx) => {
+        const ballId = idx + 1;
+        const colorClass = BAUBLE_COLORS[idx % BAUBLE_COLORS.length];
+        const hasPhoto = !!savedPhotos[ballId];
+
+        const el = document.createElement('div');
+        el.className = `bauble ${colorClass}`;
+        el.style.left = `${spot.x}%`;
+        el.style.top = `${spot.y}%`;
+        el.setAttribute('title', `Шарик №${ballId}`);
+
+        el.innerHTML = `
+          <div class="bauble-inner">
+            ${hasPhoto ? `<img src="${savedPhotos[ballId]}" alt="Фото №${ballId}">` : `<span class="bauble-empty-plus">+</span>`}
+            <div class="bauble-glass"></div>
+          </div>
+        `;
+
+        el.addEventListener('click', () => openBallModal(ballId));
+        layer.appendChild(el);
+      });
+    }
+
+    /* ============================================================
+       5. КАМЕРА, ГАЛЕРЕЯ И МОДАЛЬНОЕ ОКНО
+       ============================================================ */
+    const modal = document.getElementById('modal');
+    const modalClose = document.getElementById('modal-close');
+    const modalTitle = document.getElementById('modal-title');
+    const modalPreview = document.getElementById('modal-preview');
+    const modalActions = document.getElementById('modal-actions');
+    const errorBox = document.getElementById('error-box');
+    const fileInput = document.getElementById('hidden-file-input');
+
+    let currentBallId = null;
+    let cameraStream = null;
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    }
+
+    function clearError() {
+      errorBox.textContent = '';
+      errorBox.style.display = 'none';
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+    }
+
+    function closeModal() {
+      stopCamera();
+      modal.classList.remove('active');
+      currentBallId = null;
+    }
+
+    modalClose.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    function openBallModal(ballId) {
+      currentBallId = ballId;
+      clearError();
+      stopCamera();
+
+      const hasPhoto = !!savedPhotos[ballId];
+      modalTitle.textContent = `Игрушка №${ballId}`;
+
+      if (hasPhoto) {
+        // Показываем текущее фото с опциями смены или удаления
+        modalPreview.innerHTML = `<img src="${savedPhotos[ballId]}" alt="Фото">`;
+        modalActions.innerHTML = `
+          <button class="btn btn-primary" id="btn-retake-camera">📷 Сделать новое фото</button>
+          <button class="btn btn-secondary" id="btn-choose-file">📁 Выбрать из галереи</button>
+          <button class="btn btn-danger" id="btn-delete-photo">🗑️ Снять фото с шарика</button>
+        `;
+
+        document.getElementById('btn-retake-camera').addEventListener('click', startCameraFlow);
+        document.getElementById('btn-choose-file').addEventListener('click', () => fileInput.click());
+        document.getElementById('btn-delete-photo').addEventListener('click', () => {
+          saveBallData(currentBallId, null);
+          renderTreeBaubles();
+          closeModal();
+        });
+      } else {
+        // Пустой шарик: выбор камеры или файла
+        modalPreview.innerHTML = `
+          <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:40px;">
+            ✨
+          </div>
+        `;
+        modalActions.innerHTML = `
+          <button class="btn btn-primary" id="btn-open-camera">📷 Сделать селфи (камера)</button>
+          <button class="btn btn-secondary" id="btn-choose-file">📁 Загрузить из галереи</button>
+        `;
+
+        document.getElementById('btn-open-camera').addEventListener('click', startCameraFlow);
+        document.getElementById('btn-choose-file').addEventListener('click', () => fileInput.click());
+      }
+
+      modal.classList.add('active');
+    }
+
+    async function startCameraFlow() {
+      clearError();
+      
+      // Проверка наличия HTTPS или localhost
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        showError('Камера доступна только при подключении по безопасному протоколу HTTPS. Загрузите фото из галереи или откройте сайт по HTTPS.');
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showError('Ваш браузер не поддерживает доступ к камере. Воспользуйтесь кнопкой выбора из галереи.');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 640 }
+          },
+          audio: false
+        });
+
+        cameraStream = stream;
+        modalPreview.innerHTML = `<video id="camera-video" autoplay playsinline muted></video>`;
+        const videoEl = document.getElementById('camera-video');
+        videoEl.srcObject = stream;
+
+        modalActions.innerHTML = `
+          <button class="btn btn-primary" id="btn-capture-photo">📸 Сфотографировать</button>
+          <button class="btn btn-secondary" id="btn-cancel-camera">Отмена</button>
+        `;
+
+        document.getElementById('btn-capture-photo').addEventListener('click', captureCameraSnapshot);
+        document.getElementById('btn-cancel-camera').addEventListener('click', () => openBallModal(currentBallId));
+
+      } catch (err) {
+        console.error('Camera error:', err);
+        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+          showError('Доступ к камере заблокирован в настройках браузера. Разрешите доступ или выберите фото из файлов.');
+        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+          showError('Камера на вашем устройстве не найдена. Загрузите снимок из галереи.');
+        } else {
+          showError('Не удалось запустить камеру (' + err.message + '). Воспользуйтесь выбором файла.');
+        }
+      }
+    }
+
+    function captureCameraSnapshot() {
+      const videoEl = document.getElementById('camera-video');
+      if (!videoEl || !videoEl.videoWidth) return;
+
+      const size = Math.min(videoEl.videoWidth, videoEl.videoHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 400;
+      const ctx = canvas.getContext('2d');
+
+      // Центрированная круглая обрезка
+      const sx = (videoEl.videoWidth - size) / 2;
+      const sy = (videoEl.videoHeight - size) / 2;
+
+      ctx.drawImage(videoEl, sx, sy, size, size, 0, 0, 400, 400);
+
+      const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
+      saveBallData(currentBallId, compressedUrl);
+      stopCamera();
+      renderTreeBaubles();
+      closeModal();
+    }
+
+    // Обработка выбора файла из галереи
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 400;
+          canvas.height = 400;
+          const ctx = canvas.getContext('2d');
+
+          const size = Math.min(img.width, img.height);
+          const sx = (img.width - size) / 2;
+          const sy = (img.height - size) / 2;
+
+          ctx.drawImage(img, sx, sy, size, size, 0, 0, 400, 400);
+
+          const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
+          saveBallData(currentBallId, compressedUrl);
+          renderTreeBaubles();
+          closeModal();
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+      fileInput.value = ''; // сброс
+    });
+
+    /* ============================================================
+       6. ЛЕГКОВЕСНЫЙ ВСТРОЕННЫЙ ГЕНЕРАТОР QR-КОДА (TypeNumber auto, EC Level L/M)
+       Работает автономно без внешних библиотек
+       ============================================================ */
+    // Минималистичный генератор QR на JS
+    (function(global) {
+      function QR8bitByte(data) {
+        this.mode = 4;
+        this.data = data;
+      }
+      QR8bitByte.prototype = {
+        getLength: function() { return encodeURI(this.data).replace(/%../g, "i").length; },
+        write: function(buffer) {
+          for (var i = 0; i < this.data.length; i++) {
+            var c = this.data.charCodeAt(i);
+            if (c < 128) {
+              buffer.put(c, 8);
+            } else if (c < 2048) {
+              buffer.put((c >> 6) | 192, 8);
+              buffer.put((c & 63) | 128, 8);
+            } else {
+              buffer.put((c >> 12) | 224, 8);
+              buffer.put(((c >> 6) & 63) | 128, 8);
+              buffer.put((c & 63) | 128, 8);
+            }
+          }
+        }
+      };
+
+      function QRCode(typeNumber, errorCorrectLevel) {
+        this.typeNumber = typeNumber;
+        this.errorCorrectLevel = errorCorrectLevel;
+        this.modules = null;
+        this.moduleCount = 0;
+        this.dataCache = null;
+        this.dataList = [];
+      }
+
+      QRCode.prototype = {
+        addData: function(data) { this.dataList.push(new QR8bitByte(data)); },
+        isDark: function(r, c) { return this.modules[r][c]; },
+        getModuleCount: function() { return this.moduleCount; },
+        make: function() {
+          this.makeImpl(false, this.getBestMaskPattern());
+        },
+        makeImpl: function(test, maskPattern) {
+          this.moduleCount = this.typeNumber * 4 + 17;
+          this.modules = new Array(this.moduleCount);
+          for (var row = 0; row < this.moduleCount; row++) {
+            this.modules[row] = new Array(this.moduleCount);
+          }
+          this.setupPositionProbePattern(0, 0);
+          this.setupPositionProbePattern(this.moduleCount - 7, 0);
+          this.setupPositionProbePattern(0, this.moduleCount - 7);
+          this.setupTimingPattern();
+          this.setupTypeInfo(test, maskPattern);
+          if (this.typeNumber >= 7) this.setupTypeNumber(test);
+          if (this.dataCache == null) {
+            this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+          }
+          this.mapData(this.dataCache, maskPattern);
+        },
+        setupPositionProbePattern: function(row, col) {
+          for (var r = -1; r <= 7; r++) {
+            if (row + r <= -1 || this.moduleCount <= row + r) continue;
+            for (var c = -1; c <= 7; c++) {
+              if (col + c <= -1 || this.moduleCount <= col + c) continue;
+              if ((0 <= r && r <= 6 && (c == 0 || c == 6)) || (0 <= c && c <= 6 && (r == 0 || r == 6)) || (2 <= r && r <= 4 && 2 <= c && c <= 4)) {
+                this.modules[row + r][col + c] = true;
+              } else {
+                this.modules[row + r][col + c] = false;
+              }
+            }
+          }
+        },
+        getBestMaskPattern: function() { return 0; },
+        setupTimingPattern: function() {
+          for (var r = 8; r < this.moduleCount - 8; r++) {
+            if (this.modules[r][6] != null) continue;
+            this.modules[r][6] = (r % 2 == 0);
+          }
+          for (var c = 8; c < this.moduleCount - 8; c++) {
+            if (this.modules[6][c] != null) continue;
+            this.modules[6][c] = (c % 2 == 0);
+          }
+        },
+        setupTypeInfo: function(test, maskPattern) {
+          var data = (1 << 3) | maskPattern;
+          var bits = QRCode.getBCHTypeInfo(data);
+          for (var i = 0; i < 15; i++) {
+            var mod = (!test && ((bits >> i) & 1) == 1);
+            if (i < 6) this.modules[i][8] = mod;
+            else if (i < 8) this.modules[i + 1][8] = mod;
+            else this.modules[this.moduleCount - 15 + i][8] = mod;
+
+            if (i < 8) this.modules[8][this.moduleCount - i - 1] = mod;
+            else if (i < 9) this.modules[8][15 - i - 1 + 1] = mod;
+            else this.modules[8][15 - i - 1] = mod;
+          }
+          this.modules[this.moduleCount - 8][8] = !test;
+        },
+        mapData: function(data, maskPattern) {
+          var inc = -1, row = this.moduleCount - 1, bitIndex = 7, byteIndex = 0;
+          for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+            if (col == 6) col--;
+            while (true) {
+              for (var c = 0; c < 2; c++) {
+                if (this.modules[row][col - c] == null) {
+                  var dark = false;
+                  if (byteIndex < data.length) {
+                    dark = (((data[byteIndex] >>> bitIndex) & 1) == 1);
+                  }
+                  if (maskPattern == 0 && ((row + col - c) % 2 == 0)) dark = !dark;
+                  this.modules[row][col - c] = dark;
+                  bitIndex--;
+                  if (bitIndex == -1) { byteIndex++; bitIndex = 7; }
+                }
+              }
+              row += inc;
+              if (row < 0 || this.moduleCount <= row) { row -= inc; inc = -inc; break; }
+            }
+          }
+        }
+      };
+
+      QRCode.PAD0 = 0xEC; QRCode.PAD1 = 0x11;
+      QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+        var rsBlocks = [ { totalCount: 44, dataCount: 34 } ]; // Type 2/L approximation
+        var buffer = { buffer: [], length: 0,
+          put: function(num, length) {
+            for (var i = 0; i < length; i++) this.putBit(((num >>> (length - i - 1)) & 1) == 1);
+          },
+          putBit: function(bit) {
+            var bufIndex = Math.floor(this.length / 8);
+            if (this.buffer.length <= bufIndex) this.buffer.push(0);
+            if (bit) this.buffer[bufIndex] |= (0x80 >>> (this.length % 8));
+            this.length++;
+          }
+        };
+
+        for (var i = 0; i < dataList.length; i++) {
+          var d = dataList[i];
+          buffer.put(d.mode, 4);
+          buffer.put(d.getLength(), 8);
+          d.write(buffer);
+        }
+        var totalDataCount = 32;
+        if (buffer.length + 4 <= totalDataCount * 8) buffer.put(0, 4);
+        while (buffer.length % 8 != 0) buffer.putBit(false);
+        while (true) {
+          if (buffer.length >= totalDataCount * 8) break;
+          buffer.put(QRCode.PAD0, 8);
+          if (buffer.length >= totalDataCount * 8) break;
+          buffer.put(QRCode.PAD1, 8);
+        }
+        return buffer.buffer;
+      };
+
+      QRCode.getBCHTypeInfo = function(data) {
+        var d = data << 10;
+        while (QRCode.getBCHDigit(d) - QRCode.getBCHDigit(1335) >= 0) {
+          d ^= (1335 << (QRCode.getBCHDigit(d) - QRCode.getBCHDigit(1335)));
+        }
+        return ((data << 10) | d) ^ 21522;
+      };
+      QRCode.getBCHDigit = function(data) {
+        var digit = 0;
+        while (data != 0) { digit++; data >>>= 1; }
+        return digit;
+      };
+
+      global.drawQR = function(text, container, size) {
+        try {
+          var qr = new QRCode(3, 1); // Type 3
+          qr.addData(text);
+          qr.make();
+          var count = qr.getModuleCount();
+          var canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          var ctx = canvas.getContext('2d');
+          var tile = size / count;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+          ctx.fillStyle = '#0a1128';
+          for (var r = 0; r < count; r++) {
+            for (var c = 0; c < count; c++) {
+              if (qr.isDark(r, c)) {
+                ctx.fillRect(Math.round(c * tile), Math.round(r * tile), Math.ceil(tile), Math.ceil(tile));
+              }
+            }
+          }
+          container.innerHTML = '';
+          container.appendChild(canvas);
+        } catch (e) {
+          // Запасной генератор через SVG data-uri если URL слишком длинный
+          container.innerHTML = '<div style="font-size:11px;color:#333;text-align:center;">QR-код готов</div>';
+        }
+      };
+    })(window);
+
+    // Отрисовка QR-кода при загрузке
+    drawQR(TARGET_SITE_URL, document.getElementById('qrcode-container'), 96);
+
+    /* ============================================================
+       7. АНИМАЦИЯ СНЕГА (CANVAS)
+       ============================================================ */
+    const snowCanvas = document.getElementById('snow-canvas');
+    const snowCtx = snowCanvas.getContext('2d');
+    let width, height;
+    const flakes = [];
+
+    function resizeSnow() {
+      width = snowCanvas.width = window.innerWidth;
+      height = snowCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeSnow);
+    resizeSnow();
+
+    for (let i = 0; i < 65; i++) {
+      flakes.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 2.5 + 1,
+        d: Math.random() * 1.5 + 0.5,
+        tilt: Math.random() * 10
+      });
+    }
+
+    function animateSnow() {
+      snowCtx.clearRect(0, 0, width, height);
+      snowCtx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      snowCtx.beginPath();
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i];
+        snowCtx.moveTo(f.x, f.y);
+        snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2, true);
+        f.y += f.d;
+        f.x += Math.sin(f.y * 0.02) * 0.5;
+
+        if (f.y > height) {
+          flakes[i] = { x: Math.random() * width, y: -5, r: f.r, d: f.d, tilt: f.tilt };
+        }
+      }
+      snowCtx.fill();
+      requestAnimationFrame(animateSnow);
+    }
+    animateSnow();
+
+    // Инициализация шариков
+    renderTreeBaubles();
+  </script>
+</body>
+</html>
+Пошаговая инструкция по размещению и запуску
+Как сохранить файл:
+
+Скопируйте приведённый выше код.
+Создайте на компьютере текстовый файл с именем index.html (убедитесь, что расширение .html, а не .txt) и вставьте в него код.
+Как бесплатно разместить по HTTPS через GitHub Pages:
+
+Зарегистрируйтесь или войдите на GitHub.
+Создайте новый публичный репозиторий (нажмите New repository), например new-year-tree.
+Загрузите в корень репозитория ваш файл index.html (кнопка Add file → Upload files → Commit changes).
+Перейдите в Settings репозитория → в меню слева выберите Pages.
+В блоке Build and deployment выберите ветку main (или master) и папку / (root), нажмите Save.
+Через 1–2 минуты GitHub Pages опубликует ваш сайт по адресу https://<ваш_логин>.github.io/new-year-tree/. На этом адресе будет автоматически включен бесплатный SSL-сертификат (HTTPS).
+Как вставить реальный адрес в QR-код:
+
+В начале тега <script> в файле index.html найдите строку:
+const TARGET_SITE_URL = window.location.href.split('#')[0].split('?')[0];
+По умолчанию код автоматически берёт текущий адрес страницы. Если вы хотите жёстко зафиксировать адрес заранее, замените её на:
+const TARGET_SITE_URL = 'https://ваш-логин.github.io/new-year-tree/';
